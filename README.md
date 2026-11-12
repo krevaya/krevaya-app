@@ -121,7 +121,8 @@ you can save named versions and go back to an earlier one.
 Save it as PNG, JPG, SVG or PDF. The print PDF adds bleed and crop marks, ready for a print shop. Anything
 that moves can be saved as MP4, WebM or GIF.
 
-You can also download a backup file, which opens on any Krevaya server.
+You can also download a backup file, which opens on any Krevaya server. The
+[file format](docs/file-format.md) is documented, so other programs can read it too.
 
 <p align="center">
   <img alt="The Download dialog listing PNG, JPG, SVG, PDF Standard, PDF Print (suggested for an A4 agenda), MP4, WebM and GIF" src="docs/images/download.png" />

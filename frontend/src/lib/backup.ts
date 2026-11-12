@@ -1,16 +1,27 @@
 import { upload } from '@/api/client'
 import type { DesignDoc } from '@/doc/schema'
+import { makePreviews, type DesignPreviews } from '@/export/previews'
 import { localBlob, putLocalBlob } from '@/persistence/local'
 import { useAuth } from '@/stores/auth'
 import { openNewDesign } from './create'
 
 // A backup is one JSON file with the design and every photo and sound it uses,
 // so it can be opened in another browser, another account or another server.
+// It also carries pictures of the design (`previews`) for programs that can't draw
+// every part of it themselves; opening a backup here never reads them.
+// docs/file-format.md is the public description: change both together.
 
 const KIND = 'krevaya-app/design'
 export const BACKUP_EXT = '.krevaya.json'
 
-type Backup = { kind: typeof KIND; version: 1; title: string; doc: DesignDoc; files: Record<string, string> }
+type Backup = {
+  kind: typeof KIND
+  version: 1
+  title: string
+  doc: DesignDoc
+  files: Record<string, string>
+  previews?: DesignPreviews
+}
 
 /** Every "src" string in the document, wherever it sits (photos, backgrounds, image fills, audio). */
 function eachSrc(node: unknown, fn: (src: string) => string | void) {
@@ -58,6 +69,11 @@ export async function makeBackup(title: string, doc: DesignDoc): Promise<Blob> {
     if (blob) files[src] = await blobToDataUrl(blob)
   }
   const backup: Backup = { kind: KIND, version: 1, title, doc: copy, files }
+  try {
+    backup.previews = await makePreviews(doc)
+  } catch {
+    // the pictures are an extra: a design that can't be drawn right now still backs up
+  }
   return new Blob([JSON.stringify(backup)], { type: 'application/json' })
 }
 

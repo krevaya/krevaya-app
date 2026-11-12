@@ -1,8 +1,9 @@
 import Konva from 'konva'
-import type { Page } from '@/doc/schema'
+import type { DesignElement, Page } from '@/doc/schema'
 import { ensureFont, loadImage, svgImageSrc } from '@/render/assets'
 import { ensureFontCatalog } from '@/editor/fonts'
-import { buildPage, pageImageSources, type RenderCtx } from '@/render/konva'
+import { buildElement, buildPage, pageImageSources, type RenderCtx } from '@/render/konva'
+import { regionInPage, type Box } from './bounds'
 
 /** Wait until every image, SVG and font a page uses is ready to draw at `scale`. */
 export async function preparePage(page: Page, scale = 1) {
@@ -51,6 +52,23 @@ export function drawPage(page: Page, scale: number, ctx: RenderCtx = {}): HTMLCa
   const canvas = layer.toCanvas({ x: 0, y: 0, width: page.width, height: page.height, pixelRatio: scale })
   layer.destroyChildren()
   return canvas
+}
+
+/**
+ * Draw one element by itself on a clear background. Only the part of the page around the element
+ * is drawn: where Konva says it paints, grown by `pad`. Pass `pad: Infinity` for the whole page.
+ * Null when none of it is on the page. The page has to be prepared first (see preparePage).
+ */
+export function drawElement(page: Page, el: DesignElement, scale: number, pad: number): { canvas: HTMLCanvasElement; region: Box } | null {
+  const { layer } = stageFor(page.width, page.height)
+  const node = buildElement(el, { pixelRatio: scale })
+  layer.add(node)
+  const r = node.getClientRect()
+  const whole = { x: 0, y: 0, w: page.width, h: page.height }
+  const region = Number.isFinite(pad) ? regionInPage({ x: r.x, y: r.y, w: r.width, h: r.height }, page, pad) : whole
+  const canvas = region ? layer.toCanvas({ x: region.x, y: region.y, width: region.w, height: region.h, pixelRatio: scale }) : null
+  layer.destroyChildren()
+  return canvas && region ? { canvas, region } : null
 }
 
 export async function renderPageCanvas(page: Page, scale = 1, ctx: RenderCtx = {}) {
