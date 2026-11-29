@@ -18,6 +18,8 @@ Booleans are `true`/`false`. Rate limits are written `count/period`, with period
 | `ALLOW_SIGNUP` | `true` | `false` closes registration; admins can still create people in `/admin`. |
 | `POSTGRES_PASSWORD` | | Compose only: password for the bundled Postgres. |
 | `WEB_PORT` | `8460` | Compose only: host port for the webapp container. |
+| `API_UPSTREAM` | `server:8000` | Webapp image only: where nginx finds the server. An IP address, or a name the container's DNS server answers as written; nginx looks it up while running, so a name that exists only in `/etc/hosts` (compose `extra_hosts`, Kubernetes `hostAliases`) doesn't work. |
+| `WEB_LISTEN` | `8460` | Webapp image only: the port nginx listens on. |
 
 ## The rest
 
