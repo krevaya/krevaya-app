@@ -32,7 +32,8 @@ RUN useradd --system --uid 10001 --home-dir /app --shell /usr/sbin/nologin app \
     && chown app:app /data \
     && chmod +x /usr/local/bin/docker-entrypoint.sh
 USER app
-VOLUME ["/data"]
+# no VOLUME instruction: compose mounts its own volume at /data, and some hosts (Railway) refuse to
+# build an image that declares one
 EXPOSE 8000
 
 HEALTHCHECK --interval=15s --timeout=5s --start-period=20s \
