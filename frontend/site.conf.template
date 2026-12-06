@@ -13,8 +13,19 @@ map $http_x_forwarded_proto $edge_scheme {
     default $http_x_forwarded_proto;
 }
 
+# Look the server's address up while running, not once at start. nginx then starts even
+# when the server isn't reachable yet (a cloud host deploys both services at once) and
+# follows the server to a new address after a redeploy, instead of answering 502 until
+# this container restarts. The nginx image writes the container's DNS servers into
+# ${NGINX_LOCAL_RESOLVERS}, because the Dockerfile sets NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1.
+# IPv4 only, matching the server's 0.0.0.0 listener. So API_UPSTREAM must be an IP address or a
+# name that DNS answers as written: a name that exists only in /etc/hosts (compose extra_hosts,
+# Kubernetes hostAliases) or needs a DNS search domain won't resolve here.
+resolver ${NGINX_LOCAL_RESOLVERS} valid=10s ipv6=off;
+
 upstream krevaya_server {
-    server ${API_UPSTREAM};
+    zone krevaya_server 64k;
+    server ${API_UPSTREAM} resolve;
     keepalive 16;
 }
 
