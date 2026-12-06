@@ -58,6 +58,11 @@ Terminate https in front of `webapp` with whatever you already run (Caddy, Traef
 host nginx), and let it forward websocket upgrades on `/ws/`. Then switch `SITE_URL` to the https address
 and set `COOKIE_SECURE=true`.
 
+### Railway
+
+Railway runs the two images as separate services next to its own PostgreSQL, without the compose file.
+[railway.md](railway.md) has the services, variables, volume, first-run seed and costs.
+
 ## Plain server
 
 Tested on Debian and Ubuntu with Python 3.12+, Node 22+, nginx, [uv](https://docs.astral.sh/uv/) and
