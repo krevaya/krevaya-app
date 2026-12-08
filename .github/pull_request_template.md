@@ -12,5 +12,6 @@
 - [ ] `make browser-check` passes, if this touches the editor or the API
 - [ ] Model changes include an Alembic migration
 - [ ] New settings, services or admin steps are in `.env.example` and the docs
+- [ ] Changes people will notice have a line under Unreleased in `CHANGELOG.md`
 - [ ] New third-party code, fonts, icons or models are listed in `CREDITS.md` with their license
 - [ ] Visible changes include a screenshot or a short clip

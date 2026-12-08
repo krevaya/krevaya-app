@@ -23,6 +23,7 @@ reporting for this repository instead. [SECURITY.md](SECURITY.md) has the detail
   (`cd backend && .venv/bin/alembic revision --autogenerate -m "..."`); read it over before committing.
 - New settings, outside services or admin steps belong in `.env.example` and the docs, as part of the
   same change.
+- Changes people will notice get a line under **Unreleased** in [CHANGELOG.md](CHANGELOG.md).
 - Third-party code, fonts, icons and models need a license that works with AGPL-3.0, plus a line in
   `CREDITS.md`. Keep the full license and copyright notices with bundled files. Updating a font or model
   means checking its notice too; a link to the license doesn't replace the text.
