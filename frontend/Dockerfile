@@ -1,5 +1,7 @@
 # syntax=docker/dockerfile:1
-FROM node:24-alpine AS build
+# the build output is plain static files, so build on the host's platform even when the
+# image is for another one (much faster than building under emulation)
+FROM --platform=$BUILDPLATFORM node:24-alpine AS build
 WORKDIR /src/frontend
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci --no-audit --no-fund
