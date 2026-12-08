@@ -63,6 +63,18 @@ and set `COOKIE_SECURE=true`.
 Railway runs the two images as separate services next to its own PostgreSQL, without the compose file.
 [railway.md](railway.md) has the services, variables, volume, first-run seed and costs.
 
+### Ready-made images
+
+Every release from 0.2.0 on also publishes both images, built from the same Dockerfiles, for amd64 and arm64:
+
+- `ghcr.io/krevaya/krevaya-app/server`
+- `ghcr.io/krevaya/krevaya-app/webapp`
+
+Each is tagged with the full version (`0.2.0`), the minor version (`0.2`, which follows patch releases) and
+`latest`. They suit hosts that run an image rather than build one. They take the same variables as the
+compose services, and the webapp finds the server through `API_UPSTREAM` (see
+[configuration](configuration.md)). The compose file builds from source, as above.
+
 ## Plain server
 
 Tested on Debian and Ubuntu with Python 3.12+, Node 22+, nginx, [uv](https://docs.astral.sh/uv/) and
