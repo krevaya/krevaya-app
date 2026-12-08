@@ -6,8 +6,12 @@ Notable changes to Krevaya, newest first. The format follows
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-07
+
 ### Added
 
+- Ready-made server and webapp images for amd64 and arm64 on the GitHub Container Registry, published
+  with every release. See [install](docs/install.md#ready-made-images).
 - Backup files can carry a picture of each page and each visible element, so other programs can rebuild a
   design faithfully. Older servers ignore the extra block, and the format version stays 1. See
   [the file format](docs/file-format.md).
@@ -36,5 +40,6 @@ First public release.
 - Copies from a spreadsheet, a REST API with personal tokens, and an MCP server for AI assistants
 - Docker compose and plain-server installs, with fonts, icons and the cut-out model bundled
 
-[Unreleased]: https://github.com/krevaya/krevaya-app/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/krevaya/krevaya-app/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/krevaya/krevaya-app/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/krevaya/krevaya-app/releases/tag/v0.1.0
