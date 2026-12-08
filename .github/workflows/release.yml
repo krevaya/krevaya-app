@@ -1,0 +1,47 @@
+name: Release
+
+# On a version tag like v1.2.3: check the tag matches the versions in the repo, then
+# draft a GitHub release with that version's CHANGELOG.md section as its notes.
+# Review the draft (screenshots help) and publish it by hand.
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: write
+
+jobs:
+  draft:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check versions
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          front=$(jq -r .version frontend/package.json)
+          back=$(sed -n 's/^version = "\(.*\)"/\1/p' backend/pyproject.toml)
+          echo "tag $tag, frontend $front, backend $back"
+          [ "$front" = "$tag" ] && [ "$back" = "$tag" ] || {
+            echo "::error::$GITHUB_REF_NAME doesn't match frontend/package.json ($front) and backend/pyproject.toml ($back)"
+            exit 1
+          }
+      - name: Notes from the changelog
+        run: |
+          awk -v v="${GITHUB_REF_NAME#v}" '
+            index($0, "## [" v "]") == 1 { on = 1; next }
+            on && /^## \[/ { exit }
+            on && /^\[[^]]+\]: / { exit }
+            on { print }
+          ' CHANGELOG.md > notes.md
+          grep -q '[^[:space:]]' notes.md || {
+            echo "::error::CHANGELOG.md has no section for ${GITHUB_REF_NAME#v}"
+            exit 1
+          }
+          cat notes.md
+      - name: Draft the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          case "$GITHUB_REF_NAME" in *-*) pre=--prerelease ;; *) pre= ;; esac
+          gh release create "$GITHUB_REF_NAME" --draft $pre --verify-tag \
+            --title "$GITHUB_REF_NAME" --notes-file notes.md
