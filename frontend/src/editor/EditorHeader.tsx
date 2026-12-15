@@ -18,34 +18,35 @@ import { busyToast, toast } from '@/features/photos/toast'
 import { blobFromCanvas, download, renderPageCanvas, safeName } from '@/export/raster'
 import { BACKUP_EXT, makeBackup } from '@/lib/backup'
 import { currentPage } from './actions'
+import { t, useT } from '@/i18n'
 
 async function copyPageImage() {
   const page = currentPage()
   if (!page) return
   if (!navigator.clipboard?.write || typeof ClipboardItem === 'undefined') {
-    toast("This browser can't copy images. Use Download instead.")
+    toast(t('file.cantCopyImages'))
     return
   }
   try {
     // hand the clipboard a promise so the copy still counts as part of the click
     const blob = renderPageCanvas(page, Math.min(2, 4000 / Math.max(page.width, page.height))).then((c) => blobFromCanvas(c, 'image/png'))
     await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })])
-    toast('Copied. Paste it into a chat, email or document.')
+    toast(t('file.copied'))
   } catch {
-    toast("Couldn't copy the page. Use Download instead.")
+    toast(t('file.copyFailed'))
   }
 }
 
 async function saveBackup() {
   const s = useEditor.getState()
   if (!s.doc) return
-  const t = busyToast('Packing the design and its photos…')
+  const busy = busyToast(t('file.packing'))
   try {
     const blob = await makeBackup(s.title, s.doc.getSnapshot())
     download(blob, `${safeName(s.title)}${BACKUP_EXT}`)
-    t.done('Backup saved. Open it from the Designs page any time.')
+    busy.done(t('file.backupSaved'))
   } catch (e) {
-    t.done((e as Error).message)
+    busy.done((e as Error).message)
   }
 }
 
@@ -57,6 +58,7 @@ export function EditorHeader() {
   const guest = useEditor((s) => s.guest)
   const [editing, setEditing] = useState(false)
   const editable = canEdit(role)
+  const t = useT()
 
   return (
     <header className="h-[68px] shrink-0 flex items-center gap-2 px-5 border-b border-line bg-surface relative">
@@ -72,7 +74,7 @@ export function EditorHeader() {
       {role === 'owner' && !guest && (
         <Button variant="outline" className="ml-2 rounded-full" onClick={() => editorModals.show('links')}>
           <Icon name="send" size={16} />
-          Share
+          {t('header.share')}
         </Button>
       )}
       <div className="flex-1" />
@@ -83,7 +85,7 @@ export function EditorHeader() {
           <button
             className="block max-w-[340px] truncate text-[15px] font-semibold text-ink hover:text-accent ml-auto"
             onClick={() => editable && setEditing(true)}
-            title={editable ? 'Rename' : title}
+            title={editable ? t('header.rename') : title}
           >
             {title}
           </button>
@@ -95,7 +97,7 @@ export function EditorHeader() {
         )}
       </div>
       <span className="w-px h-8 bg-line mx-2" />
-      <div className="h-10 w-10 rounded-full bg-ink text-surface flex items-center justify-center font-semibold" title={user?.email ?? 'Guest'}>
+      <div className="h-10 w-10 rounded-full bg-ink text-surface flex items-center justify-center font-semibold" title={user?.email ?? t('common.guest')}>
         {(user?.name || user?.email || 'G').slice(0, 1).toUpperCase()}
       </div>
     </header>
@@ -104,16 +106,17 @@ export function EditorHeader() {
 
 export async function renameDesign(title: string) {
   const { designId, guest } = useEditor.getState()
-  const t = title.trim() || 'Untitled design'
-  useEditor.setState({ title: t })
-  document.title = `${t} · Krevaya`
+  const name = title.trim() || 'Untitled design'
+  useEditor.setState({ title: name })
+  document.title = `${name} · Krevaya`
   if (!designId) return
-  if (guest) await updateGuestMeta(designId, { title: t })
-  else await api(`/api/designs/${designId}`, { method: 'PATCH', json: { title: t } })
+  if (guest) await updateGuestMeta(designId, { title: name })
+  else await api(`/api/designs/${designId}`, { method: 'PATCH', json: { title: name } })
 }
 
 function TitleInput({ title, onDone }: { title: string; onDone: () => void }) {
   const [v, setV] = useState(title)
+  const t = useT()
   const done = () => {
     void renameDesign(v)
     onDone()
@@ -129,7 +132,7 @@ function TitleInput({ title, onDone }: { title: string; onDone: () => void }) {
         if (e.key === 'Escape') onDone()
       }}
       className="h-8 w-[300px] text-right text-[15px] font-semibold rounded-lg border border-accent-soft px-2 outline-none bg-surface"
-      aria-label="Design title"
+      aria-label={t('header.designTitle')}
     />
   )
 }
@@ -141,7 +144,8 @@ function BrandChip() {
   const ref = useRef<HTMLButtonElement>(null)
   const [open, setOpen] = useState(false)
   const [, go] = useLocation()
-  const name = guest ? 'Guest' : active?.name ?? 'No brand kit'
+  const t = useT()
+  const name = guest ? t('common.guest') : active?.name ?? t('brand.none')
   const color = active?.colors[0] ?? '#b79aef'
   return (
     <>
@@ -158,14 +162,14 @@ function BrandChip() {
           items={
             guest
               ? [
-                  { type: 'label', label: 'Brand kits' },
-                  { label: 'Keep brand kits with a free account', onSelect: () => go('/login') },
+                  { type: 'label', label: t('brand.kits') },
+                  { label: t('brand.signUp'), onSelect: () => go('/login') },
                 ]
               : [
-                  { type: 'label', label: 'Brand kit' },
+                  { type: 'label', label: t('brand.kit') },
                   ...kits.map((k) => ({ label: k.name, checked: k.id === active?.id, onSelect: () => useBrand.getState().setActive(k.id) })),
                   { type: 'sep' as const },
-                  { label: 'Manage brand kits', onSelect: () => go('/brand') },
+                  { label: t('brand.manage'), onSelect: () => go('/brand') },
                 ]
           }
         />
@@ -178,10 +182,11 @@ function PresenceLabel() {
   const guest = useEditor((s) => s.guest)
   const peers = useEditor((s) => s.peers)
   const save = useEditor((s) => s.save)
-  let text = 'Only you here'
+  const t = useT()
   if (guest) return null
-  if (save === 'offline') text = 'Offline'
-  else if (peers > 0) text = `${peers} other${peers > 1 ? 's' : ''} here`
+  let text = t('header.onlyYou')
+  if (save === 'offline') text = t('header.offline')
+  else if (peers > 0) text = t('header.othersHere', { count: peers })
   return (
     <span className="text-[12px] text-muted hidden xl:flex items-center gap-1.5 mx-1">
       {peers > 0 && <Icon name="user" size={13} />}
@@ -193,24 +198,26 @@ function PresenceLabel() {
 function UndoRedo() {
   const role = useEditor((s) => s.role)
   const doc = useEditor((s) => s.doc)
+  const t = useT()
   if (!canEdit(role) || !doc) return null
   return (
     <>
-      <button onClick={undo} title="Undo (⌘Z)" aria-label="Undo" className="h-8 w-8 rounded-lg text-muted hover:bg-hover hover:text-ink flex items-center justify-center"><Icon name="undo" size={16} /></button>
-      <button onClick={redo} title="Redo (⇧⌘Z)" aria-label="Redo" className="h-8 w-8 rounded-lg text-muted hover:bg-hover hover:text-ink flex items-center justify-center"><Icon name="redo" size={16} /></button>
+      <button onClick={undo} title={`${t('header.undo')} (⌘Z)`} aria-label={t('header.undo')} className="h-8 w-8 rounded-lg text-muted hover:bg-hover hover:text-ink flex items-center justify-center"><Icon name="undo" size={16} /></button>
+      <button onClick={redo} title={`${t('header.redo')} (⇧⌘Z)`} aria-label={t('header.redo')} className="h-8 w-8 rounded-lg text-muted hover:bg-hover hover:text-ink flex items-center justify-center"><Icon name="redo" size={16} /></button>
     </>
   )
 }
 
 function SyncBadge() {
   const save = useEditor((s) => s.save)
+  const t = useT()
   const map: Record<string, ReactNode> = {
-    saved: <><Icon name="check" size={14} className="text-emerald-600" /> All changes saved</>,
-    local: <span className="flex items-center gap-1.5" title="Guest designs live in this browser until you sign up"><Icon name="alert" size={14} /> Guest draft, not backed up</span>,
-    saving: <>Saving…</>,
-    offline: <><Icon name="alert" size={14} /> No connection, we'll save when you're back</>,
-    error: <span className="text-danger">Couldn't save, retrying</span>,
-    refused: <span className="text-danger">You can't edit this design any more</span>,
+    saved: <><Icon name="check" size={14} className="text-emerald-600" /> {t('sync.saved')}</>,
+    local: <span className="flex items-center gap-1.5" title={t('sync.localHint')}><Icon name="alert" size={14} /> {t('sync.local')}</span>,
+    saving: <>{t('sync.saving')}</>,
+    offline: <><Icon name="alert" size={14} /> {t('sync.offline')}</>,
+    error: <span className="text-danger">{t('sync.error')}</span>,
+    refused: <span className="text-danger">{t('sync.refused')}</span>,
   }
   return <span className="text-[12px] text-muted flex items-center gap-1.5 ml-1 whitespace-nowrap" aria-live="polite">{map[save]}</span>
 }
@@ -243,6 +250,7 @@ function FileMenu() {
   const editable = canEdit(s.role)
   const [renaming, setRenaming] = useState(false)
   const [name, setName] = useState('')
+  const t = useT()
 
   const copy = async () => {
     if (s.guest) {
@@ -254,41 +262,41 @@ function FileMenu() {
     }
   }
   const trash = async () => {
-    if (!confirm('Move this design to the trash? You can restore it from Trash.')) return
+    if (!confirm(t('file.trashConfirm'))) return
     if (s.guest) await deleteGuestDesign(s.designId!)
     else await api(`/api/designs/${s.designId}`, { method: 'DELETE' })
     go('/designs')
   }
 
   const items: MenuItem[] = [
-    ...(editable ? [{ label: 'Rename', onSelect: () => { setName(s.title); setRenaming(true) } }] : []),
-    { label: 'New design', onSelect: () => go('/') },
-    ...(s.role !== 'view' || user ? [{ label: 'Make a copy', onSelect: copy }] : []),
-    ...(user?.is_admin && !s.guest ? [{ label: 'Save as template…', onSelect: () => editorModals.show('template') }] : []),
+    ...(editable ? [{ label: t('file.rename'), onSelect: () => { setName(s.title); setRenaming(true) } }] : []),
+    { label: t('file.new'), onSelect: () => go('/') },
+    ...(s.role !== 'view' || user ? [{ label: t('file.copy'), onSelect: copy }] : []),
+    ...(user?.is_admin && !s.guest ? [{ label: t('file.saveTemplate'), onSelect: () => editorModals.show('template') }] : []),
     { type: 'sep' },
-    { label: 'Show rulers', hint: '⇧⌘R', checked: s.rulers, onSelect: () => s.set({ rulers: !s.rulers }) },
-    { label: 'Snap to guides', checked: s.snapping, onSelect: () => s.set({ snapping: !s.snapping }) },
+    { label: t('file.rulers'), hint: '⇧⌘R', checked: s.rulers, onSelect: () => s.set({ rulers: !s.rulers }) },
+    { label: t('file.snap'), checked: s.snapping, onSelect: () => s.set({ snapping: !s.snapping }) },
     { type: 'sep' },
-    { label: 'Download', onSelect: () => editorModals.show('export') },
-    { label: 'Copy page as image', onSelect: () => void copyPageImage() },
-    { label: 'Print', onSelect: () => editorModals.show('print') },
-    ...(s.role !== 'view' ? [{ label: 'Save a backup file', onSelect: () => void saveBackup() }] : []),
-    ...(editable && !s.guest ? [{ label: 'Copies from a spreadsheet…', onSelect: () => editorModals.show('copies') }] : []),
-    ...(editable && !s.guest ? [{ label: 'Version history', onSelect: () => s.set({ panel: 'history' }) }] : []),
-    ...(editable ? [{ label: 'Find and replace text', hint: '⌘F', onSelect: () => editorModals.show('find') }] : []),
-    ...(s.role === 'owner' ? [{ type: 'sep' as const }, { label: 'Move to trash', danger: true, onSelect: trash }] : []),
+    { label: t('file.download'), onSelect: () => editorModals.show('export') },
+    { label: t('file.copyImage'), onSelect: () => void copyPageImage() },
+    { label: t('file.print'), onSelect: () => editorModals.show('print') },
+    ...(s.role !== 'view' ? [{ label: t('file.backup'), onSelect: () => void saveBackup() }] : []),
+    ...(editable && !s.guest ? [{ label: t('file.copies'), onSelect: () => editorModals.show('copies') }] : []),
+    ...(editable && !s.guest ? [{ label: t('file.history'), onSelect: () => s.set({ panel: 'history' }) }] : []),
+    ...(editable ? [{ label: t('file.find'), hint: '⌘F', onSelect: () => editorModals.show('find') }] : []),
+    ...(s.role === 'owner' ? [{ type: 'sep' as const }, { label: t('file.trash'), danger: true, onSelect: trash }] : []),
     { type: 'sep' },
-    { label: 'Accessibility', onSelect: () => editorModals.show('accessibility') },
-    { label: 'Keyboard shortcuts', hint: '?', onSelect: () => editorModals.show('keys') },
+    { label: t('file.accessibility'), onSelect: () => editorModals.show('accessibility') },
+    { label: t('file.shortcuts'), hint: '?', onSelect: () => editorModals.show('keys') },
   ]
   return (
     <>
-      <MenuTrigger label="File">{(close) => <MenuList items={items} onClose={close} />}</MenuTrigger>
+      <MenuTrigger label={t('file.menu')}>{(close) => <MenuList items={items} onClose={close} />}</MenuTrigger>
       <Modal
         open={renaming}
         onClose={() => setRenaming(false)}
-        title="Rename design"
-        footer={<><Button onClick={() => setRenaming(false)}>Cancel</Button><Button variant="primary" onClick={() => { void renameDesign(name); setRenaming(false) }}>Save</Button></>}
+        title={t('file.renameTitle')}
+        footer={<><Button onClick={() => setRenaming(false)}>{t('common.cancel')}</Button><Button variant="primary" onClick={() => { void renameDesign(name); setRenaming(false) }}>{t('common.save')}</Button></>}
       >
         <Input autoFocus value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { void renameDesign(name); setRenaming(false) } }} />
       </Modal>
@@ -297,7 +305,8 @@ function FileMenu() {
 }
 
 function ResizeMenu() {
-  return <MenuTrigger label="Resize">{(close) => <ResizeBody close={close} />}</MenuTrigger>
+  const t = useT()
+  return <MenuTrigger label={t('resize.menu')}>{(close) => <ResizeBody close={close} />}</MenuTrigger>
 }
 
 // mounted each time the menu opens, so it starts from the current page's size
@@ -308,13 +317,14 @@ function ResizeBody({ close }: { close: () => void }) {
   const [all, setAll] = useState(true)
   const [mode, setMode] = useState<ReshapeMode>(() => (localStorage.getItem('krevaya-app.reshape') === 'uniform' ? 'uniform' : 'reflow'))
   const pages = useEditor((s) => s.doc?.getSnapshot().pages.length ?? 1)
+  const t = useT()
   return (
     <div className="w-[320px] p-4">
-      <p className="text-[13px] font-semibold mb-2">Custom size</p>
+      <p className="text-[13px] font-semibold mb-2">{t('resize.custom')}</p>
       <div className="flex items-center gap-2 mb-3">
-        <Input type="number" value={w} min={16} max={8000} onChange={(e) => setW(Number(e.target.value))} aria-label="Width" />
+        <Input type="number" value={w} min={16} max={8000} onChange={(e) => setW(Number(e.target.value))} aria-label={t('resize.width')} />
         <span className="text-muted">×</span>
-        <Input type="number" value={h} min={16} max={8000} onChange={(e) => setH(Number(e.target.value))} aria-label="Height" />
+        <Input type="number" value={h} min={16} max={8000} onChange={(e) => setH(Number(e.target.value))} aria-label={t('resize.height')} />
         <span className="text-[12px] text-muted">px</span>
       </div>
       <div className="max-h-[260px] overflow-y-auto scroll-thin -mx-1 mb-3">
@@ -335,16 +345,16 @@ function ResizeBody({ close }: { close: () => void }) {
       <label className="flex items-start gap-2 text-[13px] text-ink">
         <input type="checkbox" className="mt-0.5" checked={mode === 'reflow'} onChange={(e) => setMode(e.target.checked ? 'reflow' : 'uniform')} />
         <span>
-          Move things to suit the new shape
+          {t('resize.reflow')}
           <span className="block text-[12px] text-muted mt-0.5 mb-3">
-            {mode === 'reflow' ? 'Text and pictures shift into the extra room; backgrounds stretch to cover.' : 'Off: the page keeps its proportions and sits in the middle at the new size.'}
+            {mode === 'reflow' ? t('resize.reflowOn') : t('resize.reflowOff')}
           </span>
         </span>
       </label>
       {pages > 1 && (
         <label className="flex items-center gap-2 text-[13px] mb-3">
           <input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} />
-          Resize all {pages} pages
+          {t('resize.allPages', { count: pages })}
         </label>
       )}
       <Button
@@ -361,7 +371,7 @@ function ResizeBody({ close }: { close: () => void }) {
           close()
         }}
       >
-        Resize
+        {t('resize.apply')}
       </Button>
     </div>
   )

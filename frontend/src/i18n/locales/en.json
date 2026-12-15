@@ -1,0 +1,76 @@
+{
+  "common": {
+    "cancel": "Cancel",
+    "save": "Save",
+    "guest": "Guest"
+  },
+  "header": {
+    "share": "Share",
+    "rename": "Rename",
+    "designTitle": "Design title",
+    "undo": "Undo",
+    "redo": "Redo",
+    "onlyYou": "Only you here",
+    "offline": "Offline",
+    "othersHere_one": "{count} other here",
+    "othersHere_other": "{count} others here"
+  },
+  "sync": {
+    "saved": "All changes saved",
+    "localHint": "Guest designs live in this browser until you sign up",
+    "local": "Guest draft, not backed up",
+    "saving": "Saving…",
+    "offline": "No connection, we'll save when you're back",
+    "error": "Couldn't save, retrying",
+    "refused": "You can't edit this design any more"
+  },
+  "brand": {
+    "none": "No brand kit",
+    "kits": "Brand kits",
+    "kit": "Brand kit",
+    "signUp": "Keep brand kits with a free account",
+    "manage": "Manage brand kits"
+  },
+  "file": {
+    "menu": "File",
+    "rename": "Rename",
+    "renameTitle": "Rename design",
+    "new": "New design",
+    "copy": "Make a copy",
+    "saveTemplate": "Save as template…",
+    "rulers": "Show rulers",
+    "snap": "Snap to guides",
+    "download": "Download",
+    "copyImage": "Copy page as image",
+    "print": "Print",
+    "backup": "Save a backup file",
+    "copies": "Copies from a spreadsheet…",
+    "history": "Version history",
+    "find": "Find and replace text",
+    "trash": "Move to trash",
+    "trashConfirm": "Move this design to the trash? You can restore it from Trash.",
+    "accessibility": "Accessibility",
+    "shortcuts": "Keyboard shortcuts",
+    "cantCopyImages": "This browser can't copy images. Use Download instead.",
+    "copied": "Copied. Paste it into a chat, email or document.",
+    "copyFailed": "Couldn't copy the page. Use Download instead.",
+    "packing": "Packing the design and its photos…",
+    "backupSaved": "Backup saved. Open it from the Designs page any time."
+  },
+  "resize": {
+    "menu": "Resize",
+    "custom": "Custom size",
+    "width": "Width",
+    "height": "Height",
+    "reflow": "Move things to suit the new shape",
+    "reflowOn": "Text and pictures shift into the extra room; backgrounds stretch to cover.",
+    "reflowOff": "Off: the page keeps its proportions and sits in the middle at the new size.",
+    "allPages_one": "Resize {count} page",
+    "allPages_other": "Resize all {count} pages",
+    "apply": "Resize"
+  },
+  "settings": {
+    "language": "Language",
+    "matchBrowser": "Match browser"
+  }
+}
