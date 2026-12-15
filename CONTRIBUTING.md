@@ -28,4 +28,19 @@ reporting for this repository instead. [SECURITY.md](SECURITY.md) has the detail
   `CREDITS.md`. Keep the full license and copyright notices with bundled files. Updating a font or model
   means checking its notice too; a link to the license doesn't replace the text.
 
+## Translations
+
+Interface text lives in `frontend/src/i18n/locales/en.json`. To add a language, copy that file to
+`<code>.json`, using a language code such as `de` or `pt-BR`, and translate the values. Keep the keys and
+the `{placeholders}` as they are. Anything you leave out falls back to English, so a partial translation
+is fine to send.
+
+Counts use plural keys: `_one` and `_other` in English, plus `_few`, `_many` and so on where your
+language needs them ([the forms for each language](https://www.unicode.org/cldr/charts/latest/supplemental/language_plural_rules.html)).
+Once the file exists, the language shows up in Settings and the editor's Accessibility dialog, and
+`make check` tests it for unknown keys and changed placeholders.
+
+Only part of the interface reads from the catalog so far. Moving the rest over is tracked in
+[#13](https://github.com/krevaya/krevaya-app/issues/13).
+
 Contributions are released under the project's license, AGPL-3.0.

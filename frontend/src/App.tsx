@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect } from 'react'
 import { Route, Switch } from 'wouter'
 import { Spinner } from './components/ui/kit'
+import { applyLanguage } from './i18n'
 import { applyTheme } from './lib/theme'
 import { useAuth } from './stores/auth'
 import { useBrand } from './stores/brand'
@@ -31,6 +32,7 @@ export function App() {
   }, [])
   useEffect(() => {
     applyTheme()
+    void applyLanguage()
     if (user) void useBrand.getState().load()
   }, [user])
 
