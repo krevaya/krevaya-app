@@ -44,8 +44,8 @@ single row that fails returns a 400 with the reason.
 Slot values:
 
 - text: any string (numbers are fine too)
-- photo: an https link. The server downloads it into your uploads, but only when `REMOTE_IMAGES=true`;
-  links into the server's own `/media/` always work
+- photo: a public https link that leads straight to the image, without redirects. The server downloads it
+  into your uploads, but only when `REMOTE_IMAGES=true`; links into the server's own `/media/` always work
 - QR code: the text or link to encode
 
 Limits: `COPIES_PER_REQUEST` rows per request (250 unless changed). Each copy counts against

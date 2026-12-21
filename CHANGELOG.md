@@ -15,6 +15,16 @@ Notable changes to Krevaya, newest first. The format follows
 ### Changed
 
 - The API log no longer lists the address of every outgoing request, since those can contain keys.
+- Photos added from links are fetched directly, not through `HTTP_PROXY`.
+
+### Fixed
+
+- A photo link whose host can't be reached fails that one copy instead of the whole batch.
+
+### Security
+
+- With `REMOTE_IMAGES=true`, photo links could reach shared address space (100.64.0.0/10, used by some VPNs
+  and clouds), and a DNS answer that changed after the check could point the download at a private address.
 
 ## [0.2.0] - 2026-12-07
 

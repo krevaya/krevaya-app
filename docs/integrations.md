@@ -118,8 +118,8 @@ say otherwise. List the hosts you trust in `WEBHOOK_PRIVATE_HOSTS`, separated by
 plain http too. Add the port where you can: `n8n:5678` opens that one service, `n8n` opens every port on the
 host.
 
-Requests don't go through `HTTP_PROXY`. If a host uses a certificate from your own CA, point `SSL_CERT_FILE`
-at a bundle that includes it.
+These requests don't go through `HTTP_PROXY`. If a host uses a certificate from your own CA, point
+`SSL_CERT_FILE` at a bundle that includes it.
 
 ## Headless export
 

@@ -168,6 +168,7 @@ async def test_file_limits(user, design, hook, receiver, monkeypatch):
     "https://mixed.example.com/",        # one good address doesn't excuse the other
     "http://n8n:5678/webhook/x",         # private, not listed
     "https://user:pw@hooks.example.com/",
+    "https://[::1/",
     "ftp://hooks.example.com/", "hooks.example.com", "https://", "https://nowhere.example.com/",
 ])
 async def test_refused_addresses(user, receiver, url):
