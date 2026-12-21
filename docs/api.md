@@ -65,6 +65,18 @@ curl -X POST -H "Authorization: Bearer ka_..." -H "Content-Type: application/jso
 `format` is `png`, `jpg` or `pdf` (PDFs include every page). While it's off the endpoint answers 501 and
 people export in their browser instead.
 
+## Webhooks
+
+With [webhooks](integrations.md#webhooks) switched on, a script can send files the way the Download dialog
+does. `GET /api/webhooks` lists yours with their ids.
+
+```bash
+curl -X POST -H "Authorization: Bearer ka_..." https://krevaya.example.net/api/webhooks/<webhook id>/send \
+  -F design_id=<id> -F caption="Saturday, 10 to 2" -F "files=@page-1.png" -F "files=@page-2.png"
+```
+
+A token can send, test and delete, but new webhooks are added from the settings page.
+
 ## Assistant API (MCP)
 
 `ASSISTANT_API=true` exposes [MCP](https://modelcontextprotocol.io) tools over streamable HTTP at `/mcp`.

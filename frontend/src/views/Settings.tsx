@@ -6,6 +6,8 @@ import { AppRail } from '@/components/shell/AppRail'
 import { Button, Card, Input, Spinner } from '@/components/ui/kit'
 import { AppearanceControls } from '@/features/collab/Appearance'
 import { ago } from '@/features/collab/comments'
+import { useWebhooks, type Webhook } from '@/features/webhooks/webhooks'
+import { useT } from '@/i18n'
 import { useAuth } from '@/stores/auth'
 
 type Token = { id: string; name: string; prefix: string; created_at: string; last_used_at: string | null }
@@ -36,6 +38,7 @@ export default function Settings() {
               <AppearanceControls />
             </Section>
             {user && <Tokens />}
+            {user && <Webhooks />}
             <Section title="Licenses and credits" sub="The libraries, fonts, icons and model this app builds on.">
               <a href="/licenses/" target="_blank" rel="noreferrer" className="text-[13px] text-accent hover:underline">
                 Read the licenses and credits
@@ -181,11 +184,36 @@ function Password({ user }: { user: User }) {
   )
 }
 
+/** A secret the server only shows once, with a copy button. */
+function FreshSecret({ value, note, onDone }: { value: string; note: string; onDone: () => void }) {
+  const [copied, setCopied] = useState(false)
+  useEffect(() => setCopied(false), [value])
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(value)
+      setCopied(true)
+    } catch {
+      window.prompt('Copy it from here', value)
+    }
+  }
+  return (
+    <div className="mb-4 rounded-control border border-accent-line bg-accent-wash p-3.5">
+      <p className="text-[13px] font-medium text-ink mb-2">{note}</p>
+      <div className="flex gap-2">
+        <code className="flex-1 min-w-0 h-9 px-3 rounded-lg bg-surface border border-line text-[12px] flex items-center overflow-x-auto whitespace-nowrap scroll-thin">{value}</code>
+        <Button size="sm" className="h-9" variant={copied ? 'soft' : 'primary'} onClick={() => void copy()}>
+          {copied ? <><Icon name="check" size={14} /> Copied</> : <><Icon name="copy" size={14} /> Copy</>}
+        </Button>
+      </div>
+      <button className="text-[12px] text-muted hover:text-ink mt-2" onClick={onDone}>I've saved it</button>
+    </div>
+  )
+}
+
 function Tokens() {
   const [tokens, setTokens] = useState<Token[] | null>(null)
   const [name, setName] = useState('')
   const [fresh, setFresh] = useState<string | null>(null)
-  const [copied, setCopied] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
@@ -206,7 +234,6 @@ function Tokens() {
       const t = await api<Token & { token: string }>('/api/tokens', { method: 'POST', json: { name: name.trim() || 'API token' } })
       const { token, ...row } = t
       setFresh(token)
-      setCopied(false)
       setTokens((list) => [row, ...(list ?? [])])
       setName('')
     } catch (err) {
@@ -226,16 +253,6 @@ function Tokens() {
     }
   }
 
-  const copy = async () => {
-    if (!fresh) return
-    try {
-      await navigator.clipboard.writeText(fresh)
-      setCopied(true)
-    } catch {
-      window.prompt('Copy your token', fresh)
-    }
-  }
-
   return (
     <Section
       title="API tokens"
@@ -247,18 +264,7 @@ function Tokens() {
         </>
       }
     >
-      {fresh && (
-        <div className="mb-4 rounded-control border border-accent-line bg-accent-wash p-3.5">
-          <p className="text-[13px] font-medium text-ink mb-2">Copy your new token now. You won't see it again.</p>
-          <div className="flex gap-2">
-            <code className="flex-1 min-w-0 h-9 px-3 rounded-lg bg-surface border border-line text-[12px] flex items-center overflow-x-auto whitespace-nowrap scroll-thin">{fresh}</code>
-            <Button size="sm" className="h-9" variant={copied ? 'soft' : 'primary'} onClick={() => void copy()}>
-              {copied ? <><Icon name="check" size={14} /> Copied</> : <><Icon name="copy" size={14} /> Copy</>}
-            </Button>
-          </div>
-          <button className="text-[12px] text-muted hover:text-ink mt-2" onClick={() => setFresh(null)}>I've saved it</button>
-        </div>
-      )}
+      {fresh && <FreshSecret value={fresh} note="Copy your new token now. You won't see it again." onDone={() => setFresh(null)} />}
       <form onSubmit={create} className="flex gap-2 mb-4">
         <Input className="flex-1" value={name} onChange={(e) => setName(e.target.value)} placeholder="Token name, e.g. Laptop assistant" maxLength={80} icon={<Icon name="key" size={15} />} aria-label="Token name" />
         <Button type="submit" variant="primary" disabled={busy}>{busy ? 'Creating…' : 'Create token'}</Button>
@@ -279,6 +285,89 @@ function Tokens() {
                 </p>
               </div>
               <button onClick={() => void remove(t)} className="h-8 w-8 rounded-lg text-muted hover:text-danger hover:bg-hover flex items-center justify-center" aria-label={`Delete ${t.name}`} title="Delete token">
+                <Icon name="trash" size={15} />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Section>
+  )
+}
+
+function Webhooks() {
+  const t = useT()
+  const [hooks, setHooks] = useWebhooks()
+  const [name, setName] = useState('')
+  const [url, setUrl] = useState('')
+  const [fresh, setFresh] = useState<{ name: string; secret: string } | null>(null)
+  // 'add', or the id of the webhook being tested
+  const [busy, setBusy] = useState('')
+  const [ok, setOk] = useState('')
+  const [error, setError] = useState('')
+  // the server has them switched off
+  if (!hooks) return null
+
+  const run = async (what: string, job: () => Promise<void>) => {
+    setBusy(what)
+    setOk('')
+    setError('')
+    try {
+      await job()
+    } catch (err) {
+      setError((err as Error).message)
+    } finally {
+      setBusy('')
+    }
+  }
+  const add = (e: FormEvent) => {
+    e.preventDefault()
+    void run('add', async () => {
+      const { secret, ...row } = await api<Webhook & { secret: string }>('/api/webhooks', { method: 'POST', json: { name: name.trim(), url: url.trim() } })
+      setFresh({ name: row.name, secret })
+      setHooks((list) => [row, ...(list ?? [])])
+      setName('')
+      setUrl('')
+    })
+  }
+  const test = (h: Webhook) =>
+    run(h.id, async () => {
+      await api(`/api/webhooks/${h.id}/test`, { method: 'POST' })
+      setHooks((list) => (list ?? []).map((x) => (x.id === h.id ? { ...x, last_used_at: new Date().toISOString() } : x)))
+      setOk(t('webhooks.tested', { name: h.name }))
+    })
+  const remove = (h: Webhook) => {
+    if (!confirm(t('webhooks.deleteConfirm', { name: h.name }))) return
+    void run(h.id, async () => {
+      await api(`/api/webhooks/${h.id}`, { method: 'DELETE' })
+      setHooks((list) => (list ?? []).filter((x) => x.id !== h.id))
+      setFresh(null)
+    })
+  }
+
+  return (
+    <Section title={t('webhooks.title')} sub={<>{t('webhooks.about')} <code className="text-ink">Authorization: Bearer &lt;secret&gt;</code></>}>
+      {fresh && <FreshSecret value={fresh.secret} note={t('webhooks.secretOnce', { name: fresh.name })} onDone={() => setFresh(null)} />}
+      <form onSubmit={add} className="flex flex-wrap gap-2 mb-4">
+        <Input className="w-[190px]" required value={name} onChange={(e) => setName(e.target.value)} placeholder={t('webhooks.namePlaceholder')} maxLength={80} aria-label={t('webhooks.name')} />
+        <Input className="flex-1 min-w-[220px]" required type="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://" maxLength={2000} icon={<Icon name="link" size={15} />} aria-label={t('webhooks.url')} />
+        <Button type="submit" variant="primary" disabled={!!busy}>{busy === 'add' ? t('webhooks.adding') : t('webhooks.add')}</Button>
+      </form>
+      {(ok || error) && <div className="mb-3"><Status ok={ok} error={error} /></div>}
+      {hooks.length === 0 ? (
+        <p className="text-[13px] text-muted">{t('webhooks.empty')}</p>
+      ) : (
+        <ul className="divide-y divide-line border border-line rounded-control">
+          {hooks.map((h) => (
+            <li key={h.id} className="flex items-center gap-3 px-3.5 py-2.5">
+              <div className="flex-1 min-w-0">
+                <p className="text-[13px] font-medium text-ink truncate">{h.name}</p>
+                <p className="text-[12px] text-muted truncate" title={h.url}>
+                  {h.last_used_at ? t('webhooks.usedAt', { when: ago(h.last_used_at) }) : t('webhooks.neverUsed')} · {h.url}
+                </p>
+              </div>
+              <Button size="sm" disabled={!!busy} onClick={() => void test(h)}>{busy === h.id ? t('webhooks.testing') : t('webhooks.test')}</Button>
+              <button onClick={() => remove(h)} disabled={!!busy} className="h-8 w-8 rounded-lg text-muted hover:text-danger hover:bg-hover flex items-center justify-center" aria-label={t('webhooks.delete', { name: h.name })} title={t('webhooks.delete', { name: h.name })}>
                 <Icon name="trash" size={15} />
               </button>
             </li>

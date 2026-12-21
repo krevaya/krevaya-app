@@ -11,11 +11,13 @@ from starlette.routing import Route
 from . import storage
 from .config import get_settings
 from .hub import hub
-from .routers import assets, auth, copies, designs, export, library, oauth, realtime, sharing, tokens
+from .routers import assets, auth, copies, designs, export, library, oauth, realtime, sharing, tokens, webhooks
 
 settings = get_settings()
 logging.basicConfig(level=logging.DEBUG if settings.debug else logging.INFO,
                     format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+# it logs every URL in full, and webhook addresses often carry a key
+logging.getLogger("httpx").setLevel(logging.WARNING)
 
 UNSAFE = {"POST", "PUT", "PATCH", "DELETE"}
 
@@ -51,7 +53,8 @@ def create_app() -> FastAPI:
                     return JSONResponse({"detail": "Cross-site request refused"}, status_code=403)
         return await call_next(request)
 
-    for r in (auth, oauth, tokens, designs, copies, export, assets, sharing, library, realtime):
+    for r in (auth, oauth, tokens, designs, copies, export, assets, sharing, library, realtime,
+              webhooks):
         app.include_router(r.router)
 
     if settings.assistant_api:

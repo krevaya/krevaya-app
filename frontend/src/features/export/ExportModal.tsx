@@ -7,7 +7,11 @@ import type { Page } from '@/doc/schema'
 import { abortError, nextFrame, pageDpi, pageInches } from '@/export/paper'
 import { download, exportRaster, safeName } from '@/export/raster'
 import { exportVideo, videoSupported, type VideoFormat } from '@/export/video'
+import { toast } from '@/features/photos/toast'
+import { sendToWebhook, useWebhooks, type Webhook } from '@/features/webhooks/webhooks'
+import { useT } from '@/i18n'
 import { useEditor } from '@/stores/editor'
+import { SendStep } from './SendStep'
 import { isAbort, loadPrefs, PagePicker, choosePages, Progress, savePrefs, type PageMode } from './common'
 
 type Kind = 'png' | 'jpg' | 'svg' | 'pdf' | 'pdf-print' | 'mp4' | 'webm' | 'gif'
@@ -52,7 +56,10 @@ type Prefs = {
   gifFps: number
 }
 
+type Output = { name: string; data: Blob }
+
 const SETTINGS_STORE_KEY = 'krevaya-app.download'
+const SEND_STORE_KEY = 'krevaya-app.send'
 const DEFAULTS: Prefs = {
   kind: 'png', scale: 1, transparent: false, quality: 85, pages: 'all', custom: '',
   bleed: true, bleedMm: 3, cropMarks: true, res: 1080, fps: 30, gifFps: 15,
@@ -65,6 +72,14 @@ export default function ExportModal({ onClose }: ModalProps) {
   const doc = useEditor((s) => s.doc)
   const title = useEditor((s) => s.title)
   const pageId = useEditor((s) => s.pageId)
+  const designId = useEditor((s) => s.designId)
+  const guest = useEditor((s) => s.guest)
+  const t = useT()
+  const [hooks] = useWebhooks()
+  const [sending, setSending] = useState(false)
+  const [caption, setCaption] = useState('')
+  const [hookId, setHookId] = useState(() => loadPrefs(SEND_STORE_KEY, { hook: '' }).hook)
+  const hook = hooks?.find((h) => h.id === hookId) ?? hooks?.[0]
   const [suggested] = useState(() => {
     const snap = doc?.getSnapshot()
     return suggestKind(snap?.pages ?? [], !!snap?.settings.audio?.length)
@@ -98,76 +113,72 @@ export default function ExportModal({ onClose }: ModalProps) {
     onClose()
   }
 
-  async function run() {
+  /** The chosen pages in the chosen format, one entry per file. */
+  async function render(pages: Page[], signal: AbortSignal): Promise<Output[]> {
+    const name = safeName(title)
+    const number = (pg: Page) => all.indexOf(pg) + 1
+    const step = (i: number, n: number, verb = 'Rendering') => setBusy({ fraction: i / n, label: n > 1 ? `${verb} page ${i + 1} of ${n}` : `${verb} page` })
+    if (p.kind === 'png' || p.kind === 'jpg' || p.kind === 'svg') {
+      const ext = p.kind
+      const files: Output[] = []
+      const svgMod = ext === 'svg' ? await import('@/export/svg') : null
+      for (let i = 0; i < pages.length; i++) {
+        if (signal.aborted) throw abortError()
+        step(i, pages.length)
+        await nextFrame()
+        const pg = pages[i]
+        const data = svgMod
+          ? new Blob([await svgMod.exportSvg(pg)], { type: 'image/svg+xml' })
+          : await exportRaster(pg, ext as 'png' | 'jpg', scale, p.quality / 100, p.transparent && ext === 'png')
+        files.push({ name: pages.length > 1 ? `${name}-${number(pg)}.${ext}` : `${name}.${ext}`, data })
+      }
+      return files
+    }
+    if (isVideo(p.kind)) {
+      const ratio = sample ? sample.width / sample.height : 16 / 9
+      const even = (v: number) => Math.max(2, Math.round(v / 2) * 2)
+      const width = ratio >= 1 ? even(p.res * ratio) : even(p.res)
+      const data = await exportVideo(doc!.getSnapshot(), {
+        format: p.kind,
+        width,
+        fps: p.kind === 'gif' ? p.gifFps : p.fps,
+        pages: pages.map((x) => x.id),
+        signal,
+        onProgress: (f) => setBusy({ fraction: f, label: p.kind === 'gif' ? 'Making your GIF' : 'Recording video' }),
+      })
+      return [{ name: `${name}.${p.kind}`, data }]
+    }
+    const { exportPdf } = await import('@/export/pdf')
+    const print = p.kind === 'pdf-print'
+    step(0, pages.length)
+    const data = await exportPdf(pages, {
+      title: title || 'Design',
+      print: print ? { bleedMm: p.bleed ? p.bleedMm : 0, cropMarks: p.cropMarks } : null,
+      signal,
+      onProgress: (f) => {
+        const i = Math.min(pages.length - 1, Math.round(f * pages.length))
+        setBusy({ fraction: f, label: f >= 1 ? 'Saving PDF' : `Rendering page ${i + 1} of ${pages.length}` })
+      },
+    })
+    return [{ name: `${name}.pdf`, data }]
+  }
+
+  /** Render, hand the files to `deliver`, and close once that worked. */
+  async function run(deliver: (files: Output[], signal: AbortSignal) => Promise<unknown>) {
     if (!doc || busy) return
-    const pages = chosen
-    if (!pages.length) {
+    if (!chosen.length) {
       setError('Pick a page or two first.')
       return
     }
     savePrefs(SETTINGS_STORE_KEY, p)
     const ctl = new AbortController()
     ac.current = ctl
-    const signal = ctl.signal
-    const name = safeName(title)
-    const number = (pg: Page) => all.indexOf(pg) + 1
-    const step = (i: number, n: number, verb = 'Rendering') => setBusy({ fraction: i / n, label: n > 1 ? `${verb} page ${i + 1} of ${n}` : `${verb} page` })
     setError(null)
     setBusy({ fraction: 0, label: 'Warming up' })
     try {
-      if (p.kind === 'png' || p.kind === 'jpg' || p.kind === 'svg') {
-        const ext = p.kind
-        const files: Array<{ name: string; data: Blob | string }> = []
-        const svgMod = ext === 'svg' ? await import('@/export/svg') : null
-        for (let i = 0; i < pages.length; i++) {
-          if (signal.aborted) throw abortError()
-          step(i, pages.length)
-          await nextFrame()
-          const pg = pages[i]
-          const data = svgMod
-            ? await svgMod.exportSvg(pg)
-            : await exportRaster(pg, ext as 'png' | 'jpg', scale, p.quality / 100, p.transparent && ext === 'png')
-          files.push({ name: pages.length > 1 ? `${name}-${number(pg)}.${ext}` : `${name}.${ext}`, data })
-        }
-        if (signal.aborted) throw abortError()
-        if (files.length === 1) {
-          const f = files[0]
-          download(typeof f.data === 'string' ? new Blob([f.data], { type: 'image/svg+xml' }) : f.data, f.name)
-        } else {
-          setBusy({ fraction: 1, label: 'Zipping files' })
-          const { zipFiles } = await import('./zip')
-          download(await zipFiles(files, ext === 'svg'), `${name}.zip`)
-        }
-      } else if (p.kind === 'pdf' || p.kind === 'pdf-print') {
-        const { exportPdf } = await import('@/export/pdf')
-        const print = p.kind === 'pdf-print'
-        step(0, pages.length)
-        const blob = await exportPdf(pages, {
-          title: title || 'Design',
-          print: print ? { bleedMm: p.bleed ? p.bleedMm : 0, cropMarks: p.cropMarks } : null,
-          signal,
-          onProgress: (f) => {
-            const i = Math.min(pages.length - 1, Math.round(f * pages.length))
-            setBusy({ fraction: f, label: f >= 1 ? 'Saving PDF' : `Rendering page ${i + 1} of ${pages.length}` })
-          },
-        })
-        if (signal.aborted) throw abortError()
-        download(blob, `${name}.pdf`)
-      } else if (isVideo(p.kind)) {
-        const ratio = sample ? sample.width / sample.height : 16 / 9
-        const even = (v: number) => Math.max(2, Math.round(v / 2) * 2)
-        const width = ratio >= 1 ? even(p.res * ratio) : even(p.res)
-        const blob = await exportVideo(doc.getSnapshot(), {
-          format: p.kind,
-          width,
-          fps: p.kind === 'gif' ? p.gifFps : p.fps,
-          pages: pages.map((x) => x.id),
-          signal,
-          onProgress: (f) => setBusy({ fraction: f, label: p.kind === 'gif' ? 'Making your GIF' : 'Recording video' }),
-        })
-        if (signal.aborted) throw abortError()
-        download(blob, `${name}.${p.kind}`)
-      }
+      const files = await render(chosen, ctl.signal)
+      if (ctl.signal.aborted) throw abortError()
+      await deliver(files, ctl.signal)
       setBusy(null)
       onClose()
     } catch (e) {
@@ -178,13 +189,64 @@ export default function ExportModal({ onClose }: ModalProps) {
     }
   }
 
+  const save = () =>
+    run(async (files) => {
+      if (files.length === 1) return void download(files[0].data, files[0].name)
+      setBusy({ fraction: 1, label: 'Zipping files' })
+      const { zipFiles } = await import('./zip')
+      void download(await zipFiles(files, p.kind === 'svg'), `${safeName(title)}.zip`)
+    })
+
+  const send = (to: Webhook) =>
+    run(async (files, signal) => {
+      savePrefs(SEND_STORE_KEY, { hook: to.id })
+      setBusy({ fraction: 1, label: t('send.sending', { name: to.name }) })
+      await sendToWebhook(to, designId!, caption, files, signal)
+      toast(t('send.sent', { name: to.name }))
+    })
+
   const footer = busy ? (
     <Progress fraction={busy.fraction} label={busy.label} onCancel={() => ac.current?.abort()} />
+  ) : sending ? (
+    <>
+      <Button onClick={() => { setError(null); setSending(false) }}>{t('send.back')}</Button>
+      {hook && (
+        <Button variant="primary" className="flex-1 min-w-0" onClick={() => send(hook)}>
+          <span className="truncate">{t('send.go', { name: hook.name })}</span>
+        </Button>
+      )}
+    </>
   ) : (
-    <Button variant="primary" className="w-full" onClick={run} disabled={!chosen.length}>
-      Download{zipped ? ` ${plural(chosen.length, 'page')} as .zip` : ''}
-    </Button>
+    <>
+      {hooks && !guest && (
+        <Button onClick={() => { setError(null); setSending(true) }} disabled={!chosen.length}>
+          <Icon name="send" size={15} /> {t('send.button')}
+        </Button>
+      )}
+      <Button variant="primary" className="flex-1" onClick={save} disabled={!chosen.length}>
+        Download{zipped ? ` ${plural(chosen.length, 'page')} as .zip` : ''}
+      </Button>
+    </>
   )
+
+  if (sending) {
+    const count = zipped ? chosen.length : 1
+    return (
+      <Modal open onClose={close} title={t('send.title')} width={460} footer={footer}>
+        <fieldset disabled={!!busy} className="flex flex-col min-w-0 border-0 p-0 m-0">
+          <SendStep
+            hooks={hooks ?? []}
+            hook={hook}
+            onHook={setHookId}
+            caption={caption}
+            onCaption={setCaption}
+            summary={t('send.files', { count, kind: kind.label.split(' ')[0] })}
+          />
+          {error && <p className="mt-4 text-[13px] text-danger" role="alert">{error}</p>}
+        </fieldset>
+      </Modal>
+    )
+  }
 
   return (
     <Modal open onClose={close} title="Download" width={460} footer={footer}>

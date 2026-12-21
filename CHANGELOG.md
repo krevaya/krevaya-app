@@ -6,6 +6,16 @@ Notable changes to Krevaya, newest first. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Webhooks: send finished files and a caption from the Download dialog to your scheduler, an automation
+  tool such as n8n, or your own script. Off until you set `WEBHOOKS=true`. See
+  [integrations](docs/integrations.md#webhooks).
+
+### Changed
+
+- The API log no longer lists the address of every outgoing request, since those can contain keys.
+
 ## [0.2.0] - 2026-12-07
 
 ### Added

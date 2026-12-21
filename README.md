@@ -121,6 +121,9 @@ you can save named versions and go back to an earlier one.
 Save it as PNG, JPG, SVG or PDF. The print PDF adds bleed and crop marks, ready for a print shop. Anything
 that moves can be saved as MP4, WebM or GIF.
 
+With [webhooks](docs/integrations.md#webhooks) turned on, you can also send the files and a caption straight to
+your scheduler, an automation tool such as n8n, or a script of your own.
+
 You can also download a backup file, which opens on any Krevaya server. The
 [file format](docs/file-format.md) is documented, so other programs can read it too.
 
@@ -235,7 +238,7 @@ repository, running on your own server.
 | **Export** | Image downloads & MP4 video export | PNG, JPG, SVG, PDF (with print bleed & crop marks), MP4, WebM & GIF |
 | **Background removal** | Included (AI background removal & photo restyle) | Included; runs in your browser |
 | **Krevaya AI, AI images, AI edits** | Included with monthly AI credits per plan | Not included; connect your own assistant over MCP |
-| **Scheduling & publishing to 34 channels** | Included | Not included |
+| **Scheduling & publishing to 34 channels** | Included | Not included; send finished files to your own tools with webhooks |
 | **Collaboration** | Editor seats per plan | No seat limits; share links, live editing & comments included |
 | **Public API & MCP** | Included (MCP server, API & webhooks) | Included; you point your MCP client at your own instance |
 | **Updates & maintenance** | Automatic, handled by Krevaya | You pull new versions and restart; migrations run on start |

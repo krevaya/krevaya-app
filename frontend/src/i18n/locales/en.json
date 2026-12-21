@@ -72,5 +72,38 @@
   "settings": {
     "language": "Language",
     "matchBrowser": "Match browser"
+  },
+  "send": {
+    "button": "Send",
+    "title": "Send design",
+    "back": "Back",
+    "to": "Send to",
+    "caption": "Caption",
+    "captionPlaceholder": "Optional text to go with it",
+    "files_one": "Sends {count} {kind} file.",
+    "files_other": "Sends {count} {kind} files, one per page.",
+    "none": "You have no webhooks yet. Add one to send designs to your scheduler or automation tool.",
+    "openSettings": "Open Settings",
+    "go": "Send to {name}",
+    "sending": "Sending to {name}",
+    "sent": "Sent to {name}"
+  },
+  "webhooks": {
+    "title": "Webhooks",
+    "about": "Send finished designs from the Download dialog to your scheduler, automation tool or own script. Every request carries the webhook's secret in this header, so the other end can tell it came from you:",
+    "secretOnce": "Copy the secret for {name} now. You won't see it again.",
+    "name": "Webhook name",
+    "namePlaceholder": "Name, e.g. Scheduler",
+    "url": "Webhook address",
+    "add": "Add webhook",
+    "adding": "Adding…",
+    "empty": "No webhooks yet.",
+    "usedAt": "last used {when}",
+    "neverUsed": "never used",
+    "test": "Send a test",
+    "testing": "Sending…",
+    "tested": "Test sent to {name}. Check that it arrived.",
+    "delete": "Delete {name}",
+    "deleteConfirm": "Delete \"{name}\"? You won't be able to send designs there any more."
   }
 }

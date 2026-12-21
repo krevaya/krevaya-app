@@ -35,9 +35,10 @@ Booleans are `true`/`false`. Rate limits are written `count/period`, with period
 | Stock search | `UNSPLASH_KEY`, `PEXELS_KEY`, `FREESOUND_KEY` |
 | Assistant API (MCP) | `ASSISTANT_API` (off), `ASSISTANT_RATE` (60/minute per token) |
 | Copies with new values | `COPIES_PER_REQUEST` (250), `REMOTE_IMAGES` (off) |
+| Webhooks | `WEBHOOKS` (off), `WEBHOOK_PRIVATE_HOSTS` (see [integrations](integrations.md#webhooks)) |
 | Headless export | `HEADLESS_EXPORT` (off), `HEADLESS_BROWSER_PATH`, `SNAPSHOT_URL` |
 | Shared counters | `REDIS_URL` |
-| Rate limits | `RATE_LIMIT_LOGIN`, `RATE_LIMIT_UPLOAD`, `RATE_LIMIT_EXPORT`, `RATE_LIMIT_COPIES`, `RATE_LIMIT_REMOTE_IMAGES` |
+| Rate limits | `RATE_LIMIT_LOGIN`, `RATE_LIMIT_UPLOAD`, `RATE_LIMIT_EXPORT`, `RATE_LIMIT_COPIES`, `RATE_LIMIT_REMOTE_IMAGES`, `RATE_LIMIT_WEBHOOKS` |
 
 Nothing contacts an outside service until you add its key or switch it on.
 
