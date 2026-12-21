@@ -106,7 +106,7 @@ async def create_webhook(body: WebhookIn, request: Request, user: User = Depends
     if count >= MAX_WEBHOOKS:
         raise HTTPException(400, "You have too many webhooks. Delete one you don't use first.")
     try:
-        url, _ = await outbound.check(body.url)
+        url, _ = await outbound.check(body.url, webhook=True)
     except outbound.OutboundError as e:
         raise HTTPException(400, str(e)) from e
     w = Webhook(user_id=user.id, name=name, url=str(url), secret="kw_" + new_token(32))

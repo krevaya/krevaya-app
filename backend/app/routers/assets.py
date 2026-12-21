@@ -1,16 +1,13 @@
 import io
-import ipaddress
-import socket
 from urllib.parse import urlparse
 
-import httpx
 from fastapi import APIRouter, Depends, HTTPException, UploadFile
 from PIL import Image, UnidentifiedImageError
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from .. import storage
+from .. import outbound, storage
 from ..config import get_settings
 from ..db import get_db
 from ..deps import current_user
@@ -122,26 +119,11 @@ class FromUrlIn(BaseModel):
     url: str
 
 
-def _public_host(host: str) -> bool:
-    try:
-        infos = socket.getaddrinfo(host, None)
-    except socket.gaierror:
-        return False
-    for info in infos:
-        ip = ipaddress.ip_address(info[4][0])
-        if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_multicast:
-            return False
-    return True
-
-
 async def fetch_remote_image(url: str) -> tuple[bytes, str]:
     """Download a public https image. Refuses private addresses and big files."""
-    parsed = urlparse(url)
-    if parsed.scheme != "https" or not parsed.hostname or not _public_host(parsed.hostname):
-        raise HTTPException(400, "Only public https image URLs are allowed")
     limit = settings.upload_limit_mb * 1024 * 1024
-    async with httpx.AsyncClient(timeout=20, follow_redirects=False) as client:
-        async with client.stream("GET", url, headers={"user-agent": "krevaya-app"}) as r:
+    try:
+        async with outbound.get(url) as r:
             if r.status_code != 200:
                 raise HTTPException(400, f"Couldn't download that image ({r.status_code})")
             chunks, size = [], 0
@@ -151,6 +133,8 @@ async def fetch_remote_image(url: str) -> tuple[bytes, str]:
                     raise HTTPException(413, "That image is too big")
                 chunks.append(chunk)
             return b"".join(chunks), r.headers.get("content-type", "").split(";")[0]
+    except outbound.OutboundError as e:
+        raise HTTPException(400, str(e)) from e
 
 
 @router.post("/from-url")
