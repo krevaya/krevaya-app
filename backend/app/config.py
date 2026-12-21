@@ -63,6 +63,11 @@ class Settings(BaseSettings):
     # fetching https images named in copy values or "add from link"
     remote_images: bool = False
 
+    # sending finished files to addresses people add in Settings
+    webhooks: bool = False
+    # private hosts webhooks may reach, e.g. "n8n:5678, 192.168.1.20"; everything else has to be public https
+    webhook_private_hosts: str = ""
+
     headless_export: bool = False
     headless_browser_path: str = ""
     # base URL the export browser loads /snapshot/<id> from, when site_url isn't reachable from the server
@@ -73,6 +78,7 @@ class Settings(BaseSettings):
     rate_limit_export: str = "30/minute"
     rate_limit_copies: str = "100/minute"
     rate_limit_remote_images: str = "200/minute"
+    rate_limit_webhooks: str = "30/minute"
 
     @field_validator("data_dir", mode="before")
     @classmethod
@@ -82,6 +88,10 @@ class Settings(BaseSettings):
     @property
     def is_sqlite(self) -> bool:
         return self.database_url.startswith("sqlite")
+
+    @property
+    def private_hosts(self) -> set[str]:
+        return {h.strip().lower() for h in self.webhook_private_hosts.split(",") if h.strip()}
 
     @property
     def google_enabled(self) -> bool:

@@ -8,7 +8,9 @@ backend/            FastAPI app
   app/models.py       SQLAlchemy models
   app/docmodel.py     the design document in Yjs (pycrdt) <-> JSON
   app/hub.py          live rooms: one in-memory doc per open design
-  app/routers/        auth, oauth, tokens, designs, copies, export, assets, sharing, library, realtime
+  app/routers/        auth, oauth, tokens, designs, copies, export, assets, sharing, library, realtime,
+                      webhooks
+  app/outbound.py     requests to addresses people type in, with the checks that keep them off your network
   app/slots.py        copies with new slot values, shared by the API and MCP
   app/mcp_server.py   the MCP tools
   app/content/        starter templates and the font catalog

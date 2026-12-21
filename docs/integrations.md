@@ -66,6 +66,61 @@ One photo key turns on search in the Photos pane; with both, people can pick the
 adds a sound search to the Audio pane, CC0 results only by default. Searches go through the server, so the
 keys never reach the browser.
 
+## Webhooks
+
+The self-hosted edition doesn't schedule or publish posts. It can hand a finished design to something that
+does: an automation tool such as n8n, a scheduler with an incoming webhook, or a script of yours.
+
+```
+WEBHOOKS=true
+WEBHOOK_PRIVATE_HOSTS=n8n:5678    # only for tools on your own network
+```
+
+Each person adds their own under Settings → Webhooks and copies the secret, which is shown once. From then on
+the Download dialog has a Send button: pick the file type and pages as usual, add a caption, and choose where
+it goes. Pages of a PNG, JPG or SVG are sent as separate files, in order.
+
+### What arrives
+
+A `POST` with a `multipart/form-data` body:
+
+| field | value |
+|---|---|
+| `event` | `design.sent`, or `test` for the test button |
+| `title` | the design's title |
+| `caption` | what was typed in the dialog, may be empty |
+| `design_id`, `design_url` | the design and its editor link (`design_id` is empty in a test) |
+| `sent_at` | time in UTC, ISO 8601 |
+| `file_count` | how many files follow |
+| `file_1`, `file_2`, … | the files, with their names and content types |
+
+The secret comes along as `Authorization: Bearer kw_...`. Check it before you trust the rest.
+
+Answer with any 2xx status within 30 seconds. If the work takes longer, answer first and do it afterward.
+Anything else, redirects included, shows up as an error in the dialog. Nothing is retried, so if an answer
+came too late, look at the other end before sending again.
+
+One send can carry up to 50 files and `UPLOAD_LIMIT_MB` in total.
+
+### n8n
+
+1. Add a Webhook node, set the method to POST and the authentication to Header Auth. In the credential, the
+   name is `Authorization` and the value is `Bearer ` followed by the secret.
+2. Add the node's production URL in Krevaya. To see the fields while you build the workflow, add its test URL
+   as a second webhook, with its own credential.
+3. The text fields are under `body` in the node's output, and the files are binary fields named `file_1`,
+   `file_2` and so on.
+
+### Addresses on your own network
+
+Anyone with an account can add a webhook, so the server only connects to public https addresses unless you
+say otherwise. List the hosts you trust in `WEBHOOK_PRIVATE_HOSTS`, separated by commas. Listed hosts can use
+plain http too. Add the port where you can: `n8n:5678` opens that one service, `n8n` opens every port on the
+host.
+
+Requests don't go through `HTTP_PROXY`. If a host uses a certificate from your own CA, point `SSL_CERT_FILE`
+at a bundle that includes it.
+
 ## Headless export
 
 `POST /api/designs/<id>/export` returns a PNG, JPG or PDF made on the server, handy for scripts. It runs
